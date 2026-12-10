@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Wingfoil Antrenman",
+    "slug": "wingfoil-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.aligul.wingfoilapp" },
+    "android": { "package": "com.aligul.wingfoilapp" }
+  }
+}
