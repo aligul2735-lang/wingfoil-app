@@ -1,5 +1,4 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
 import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { findByGarminStart, GarminSummary, saveGarminSummary, Session, sessionsOnDate } from '../db';
@@ -8,13 +7,39 @@ import type { Nav } from '../nav';
 import { Button, colors, Header, s } from '../ui';
 import { formatDateTR, formatDuration, formatKm, formatTime, msToKnots, toISODate } from '../util';
 
+function base64ToBytes(b64: string): Uint8Array {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const lookup = new Uint8Array(256);
+  for (let i = 0; i < chars.length; i++) lookup[chars.charCodeAt(i)] = i;
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let o = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = lookup[clean.charCodeAt(i)];
+    const b = lookup[clean.charCodeAt(i + 1)];
+    const c = lookup[clean.charCodeAt(i + 2)];
+    const d = lookup[clean.charCodeAt(i + 3)];
+    out[o++] = (a << 2) | (b >> 4);
+    if (i + 2 < clean.length) out[o++] = ((b & 15) << 4) | (c >> 2);
+    if (i + 3 < clean.length) out[o++] = ((c & 3) << 6) | d;
+  }
+  return out.subarray(0, o);
+}
+
+/** Seçilen dosyayı ek paket kullanmadan okur (fetch + FileReader). */
 async function readBytes(uri: string): Promise<Uint8Array> {
+  const res = await fetch(uri);
   try {
-    return await new File(uri).bytes();
+    return new Uint8Array(await res.clone().arrayBuffer());
   } catch {
-    // Yedek yol
-    const res = await fetch(uri);
-    return new Uint8Array(await res.arrayBuffer());
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    return base64ToBytes(dataUrl.slice(dataUrl.indexOf(',') + 1));
   }
 }
 
